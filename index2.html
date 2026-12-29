@@ -41,6 +41,7 @@
     button:hover { background: #0077ed; }
     button:disabled { opacity: .6; cursor: default; }
     :focus-visible { outline: 2px solid #4aa8ff; outline-offset: 3px; }
+    .legal { max-width: 560px; font-size: 12px; color: #8e8e93; }
     #msg { min-height: 24px; margin-top: 12px; font-size: 15px; color: #ff8078; }
   </style>
 </head>
@@ -58,6 +59,7 @@
     </div>
     <p id="msg" role="status" aria-live="polite"></p>
   </form>
+  <p class="legal">Privacy: When you open this page we record your IP address, the page, the site you came from and your device type, to count visits. The IP address is looked up through ipify.org, and the record is kept in Google Sheets.</p>
   <script>
     // Content file = 16-byte salt | 12-byte IV | AES-256-GCM ciphertext. Key: PBKDF2-SHA-256.
     (function () {
@@ -98,6 +100,21 @@
           go.disabled = false; pw.select();
         });
       });
+      // Records a visit to this page in the Google Sheet, tab "Visits". Only on the live site.
+      function logVisit() {
+        if (!/(^|\.)2gsplus\.com$/.test(location.hostname)) return;
+        var from = '';
+        try { from = new URL(document.referrer).hostname; } catch (e) {}
+        if (from === location.hostname) from = '';
+        var stop = window.AbortController ? new AbortController() : null;
+        if (stop) setTimeout(function () { stop.abort(); }, 4000);
+        fetch('https://api64.ipify.org', stop ? { signal: stop.signal } : {}).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }).then(function (ip) {
+          return fetch('https://script.google.com/macros/s/AKfycbxcXKtJkJGUQnetMj0Rfiqp10YLhRIidXXiNRm_Bjbo999V2IAjXxTgAXSxuEMzmovajQ/exec', { method: 'POST', body: new URLSearchParams({
+            type: 'visit', page: 'coming-soon', ip: ip.trim(), from: from,
+            device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'phone' : 'computer'
+          }) });
+        }).catch(function () {});
+      }
       // Same tab, already unlocked: go straight to the site on reload.
       var saved = null;
       try { saved = sessionStorage.getItem(STORE); } catch (e) {}
@@ -106,8 +123,8 @@
         var raw = Uint8Array.from(atob(saved), function (c) { return c.charCodeAt(0); });
         Promise.all([load(), crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt'])])
           .then(function (r) { return open(r[0], r[1]); })
-          .catch(function () { document.body.style.visibility = ''; try { sessionStorage.removeItem(STORE); } catch (e) {} });
-      }
+          .catch(function () { document.body.style.visibility = ''; logVisit(); try { sessionStorage.removeItem(STORE); } catch (e) {} });
+      } else logVisit();
     })();
   </script>
 </body>
