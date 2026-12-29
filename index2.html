@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-content="site2.bin">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>// GS Plus — Coming Soon</title>
+  <meta name="description" content="We waited 40 years. What’s a little longer? // GS Plus is coming soon.">
+  <meta name="theme-color" content="#000000">
+  <style>
+    :root { --rainbow: linear-gradient(90deg,#61bb46,#fdb827,#f5821f,#e03a3e,#963d97,#009ddc); }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 56px; padding: 48px 24px;
+      background: #000; color: #f5f5f7; text-align: center; line-height: 1.5;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; background: var(--rainbow); }
+    .brand { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+    h1 {
+      font-size: clamp(38px, 7.6vw, 92px); font-weight: 800; letter-spacing: -.045em; line-height: 1.1;
+      margin: 20px 0 24px; text-wrap: balance;
+    }
+    h1 span {
+      display: block; width: fit-content; margin: 0 auto; padding-bottom: .08em;
+      background: var(--rainbow); -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .soon { font-size: 22px; color: #c7c7cc; }
+    form { width: 100%; max-width: 380px; }
+    label { display: block; color: #a1a1a6; font-size: 15px; margin-bottom: 12px; }
+    .row { display: flex; gap: 8px; }
+    input {
+      flex: 1; min-width: 0; height: 48px; padding: 0 18px; border-radius: 24px; font: inherit; font-size: 16px;
+      background: #161617; color: #f5f5f7; border: 1px solid #6e6e73;
+    }
+    button {
+      height: 48px; padding: 0 24px; border: 0; border-radius: 24px; font: inherit; font-weight: 600;
+      background: #0071e3; color: #fff; cursor: pointer;
+    }
+    button:hover { background: #0077ed; }
+    button:disabled { opacity: .6; cursor: default; }
+    :focus-visible { outline: 2px solid #4aa8ff; outline-offset: 3px; }
+    #msg { min-height: 24px; margin-top: 12px; font-size: 15px; color: #ff8078; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="brand">// GS Plus</p>
+    <h1><span>We waited 40 years.</span> What’s a little longer?</h1>
+    <p class="soon">Coming soon.</p>
+  </main>
+  <form id="gate">
+    <label for="pw">Have a password? Enter it to see the site.</label>
+    <div class="row">
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <button id="go" type="submit">Enter</button>
+    </div>
+    <p id="msg" role="status" aria-live="polite"></p>
+  </form>
+  <script>
+    // Content file = 16-byte salt | 12-byte IV | AES-256-GCM ciphertext. Key: PBKDF2-SHA-256.
+    (function () {
+      var ITER = 1000000, STORE = 'gsplus-key', FILE = document.documentElement.dataset.content;
+      var form = document.getElementById('gate'), pw = document.getElementById('pw');
+      var go = document.getElementById('go'), msg = document.getElementById('msg');
+      function load() {
+        return fetch(FILE, { cache: 'no-cache' }).then(function (r) {
+          if (!r.ok) throw new Error('load'); return r.arrayBuffer();
+        });
+      }
+      function open(buf, key) {
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(16, 28) }, key, buf.slice(28)).then(function (plain) {
+          var html = new TextDecoder().decode(plain);
+          document.open(); document.write(html); document.close();
+        });
+      }
+      function remember(key) {
+        return crypto.subtle.exportKey('raw', key).then(function (raw) {
+          try { sessionStorage.setItem(STORE, btoa(String.fromCharCode.apply(null, new Uint8Array(raw)))); } catch (e) {}
+        });
+      }
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        go.disabled = true; msg.textContent = '';
+        var buf;
+        load().then(function (b) {
+          buf = b;
+          return crypto.subtle.importKey('raw', new TextEncoder().encode(pw.value.trim()), 'PBKDF2', false, ['deriveKey']);
+        }).then(function (base) {
+          return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: buf.slice(0, 16), iterations: ITER },
+            base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+        }).then(function (key) {
+          return remember(key).then(function () { return open(buf, key); });
+        }).catch(function (err) {
+          try { sessionStorage.removeItem(STORE); } catch (e) {}
+          msg.textContent = err && err.name === 'OperationError' ? 'That password is not right. Try again.' : 'The site could not be loaded. Try again in a moment.';
+          go.disabled = false; pw.select();
+        });
+      });
+      // Same tab, already unlocked: go straight to the site on reload.
+      var saved = null;
+      try { saved = sessionStorage.getItem(STORE); } catch (e) {}
+      if (saved) {
+        document.body.style.visibility = 'hidden';
+        var raw = Uint8Array.from(atob(saved), function (c) { return c.charCodeAt(0); });
+        Promise.all([load(), crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt'])])
+          .then(function (r) { return open(r[0], r[1]); })
+          .catch(function () { document.body.style.visibility = ''; try { sessionStorage.removeItem(STORE); } catch (e) {} });
+      }
+    })();
+  </script>
+</body>
+</html>
