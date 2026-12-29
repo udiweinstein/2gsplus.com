@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>// GS Plus — Coming Soon</title>
-  <meta name="description" content="// GS Plus is coming soon.">
+  <meta name="description" content="We waited 40 years. What’s a few more weeks? // GS Plus is coming soon.">
   <meta name="theme-color" content="#000000">
   <style>
     :root { --rainbow: linear-gradient(90deg,#61bb46,#fdb827,#f5821f,#e03a3e,#963d97,#009ddc); }
@@ -19,10 +19,14 @@
     body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; background: var(--rainbow); }
     .brand { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
     h1 {
-      font-size: clamp(52px, 13vw, 132px); font-weight: 800; letter-spacing: -.05em; line-height: 1.05;
-      padding-bottom: .08em; margin-top: 12px;
+      font-size: clamp(38px, 7.6vw, 92px); font-weight: 800; letter-spacing: -.045em; line-height: 1.1;
+      margin: 20px 0 24px; text-wrap: balance;
+    }
+    h1 span {
+      display: block; width: fit-content; margin: 0 auto; padding-bottom: .08em;
       background: var(--rainbow); -webkit-background-clip: text; background-clip: text; color: transparent;
     }
+    .soon { font-size: 22px; color: #c7c7cc; }
     form { width: 100%; max-width: 380px; }
     label { display: block; color: #a1a1a6; font-size: 15px; margin-bottom: 12px; }
     .row { display: flex; gap: 8px; }
@@ -43,7 +47,8 @@
 <body>
   <main>
     <p class="brand">// GS Plus</p>
-    <h1>Coming Soon</h1>
+    <h1><span>We waited 40 years.</span> What’s a few more weeks?</h1>
+    <p class="soon">Coming soon.</p>
   </main>
   <form id="gate">
     <label for="pw">Have a password? Enter it to see the site.</label>
