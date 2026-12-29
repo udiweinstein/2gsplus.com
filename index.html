@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-content="site.bin">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,13 +59,13 @@
     <p id="msg" role="status" aria-live="polite"></p>
   </form>
   <script>
-    // site.bin = 16-byte salt | 12-byte IV | AES-256-GCM ciphertext. Key: PBKDF2-SHA-256.
+    // Content file = 16-byte salt | 12-byte IV | AES-256-GCM ciphertext. Key: PBKDF2-SHA-256.
     (function () {
-      var ITER = 1000000, STORE = 'gsplus-key';
+      var ITER = 1000000, STORE = 'gsplus-key', FILE = document.documentElement.dataset.content;
       var form = document.getElementById('gate'), pw = document.getElementById('pw');
       var go = document.getElementById('go'), msg = document.getElementById('msg');
       function load() {
-        return fetch('site.bin', { cache: 'no-cache' }).then(function (r) {
+        return fetch(FILE, { cache: 'no-cache' }).then(function (r) {
           if (!r.ok) throw new Error('load'); return r.arrayBuffer();
         });
       }
@@ -102,10 +102,11 @@
       var saved = null;
       try { saved = sessionStorage.getItem(STORE); } catch (e) {}
       if (saved) {
+        document.body.style.visibility = 'hidden';
         var raw = Uint8Array.from(atob(saved), function (c) { return c.charCodeAt(0); });
         Promise.all([load(), crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt'])])
           .then(function (r) { return open(r[0], r[1]); })
-          .catch(function () { try { sessionStorage.removeItem(STORE); } catch (e) {} });
+          .catch(function () { document.body.style.visibility = ''; try { sessionStorage.removeItem(STORE); } catch (e) {} });
       }
     })();
   </script>
